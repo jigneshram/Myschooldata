@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>શાળા રજીસ્ટ્રેશન પોર્ટલ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind+Vadodara:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Hind Vadodara', sans-serif; background-color: #f1f5f9; }
+        .table-container { overflow-x: auto; }
+        th { font-size: 10px; border: 1px solid #cbd5e1; padding: 4px; background-color: #f8fafc; text-align: center; }
+        td { border: 1px solid #e2e8f0; padding: 6px; font-size: 11px; text-align: center; background-color: white; }
+        .sticky-col { position: sticky; left: 0; z-index: 10; border-right: 2px solid #cbd5e1; }
+        .loader { border-top-color: #4f46e5; animation: spinner 1.5s linear infinite; }
+        @keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @media print { .no-print { display: none !important; } }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-white z-[100] flex flex-col items-center justify-center">
+        <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12 mb-4"></div>
+        <h2 class="text-indigo-900 font-bold">કનેક્ટ થઈ રહ્યું છે...</h2>
+    </div>
+
+    <!-- Auth Screen (Login/Register) -->
+    <div id="authScreen" class="hidden min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md border-t-8 border-indigo-600">
+            <div id="loginForm">
+                <div class="text-center mb-6">
+                    <i class="fas fa-school text-5xl text-indigo-600 mb-4"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">શાળા લોગિન</h1>
+                    <p class="text-gray-500 text-sm">તમારો ૧૧ અંકનો DISE Code ઉપયોગ કરો</p>
+                </div>
+                <div class="space-y-4">
+                    <input type="text" id="logDise" maxlength="11" placeholder="DISE Code (11 અંક)" class="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 bg-gray-50 font-bold">
+                    <input type="password" id="logPass" placeholder="પાસવર્ડ" class="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 bg-gray-50">
+                    <button onclick="handleAuth('login')" class="w-full bg-indigo-600 text-white font-bold p-3 rounded-xl hover:bg-indigo-700 shadow-lg">લોગિન</button>
+                    <p class="text-center text-sm text-gray-600">નવી શાળા છો? <button onclick="toggleAuth('reg')" class="text-indigo-600 font-bold">રજીસ્ટ્રેશન કરો</button></p>
+                </div>
+            </div>
+
+            <div id="registerForm" class="hidden">
+                <div class="text-center mb-6">
+                    <h1 class="text-2xl font-bold text-gray-800">નવું રજીસ્ટ્રેશન</h1>
+                    <p class="text-gray-500 text-sm">તમારી શાળાની વિગતો ભરો</p>
+                </div>
+                <div class="space-y-3">
+                    <input type="text" id="regDise" maxlength="11" placeholder="શાળાનો DISE Code (11 અંક)" class="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 bg-gray-50 font-bold">
+                    <input type="text" id="regName" placeholder="શાળાનું નામ" class="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 bg-gray-50">
+                    <input type="text" id="regAddr" placeholder="શહેર/ગામનું નામ" class="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 bg-gray-50">
+                    <input type="password" id="regPass" placeholder="નવો પાસવર્ડ બનાવો" class="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 bg-gray-50">
+                    <button onclick="handleAuth('register')" class="w-full bg-emerald-600 text-white font-bold p-3 rounded-xl hover:bg-emerald-700 shadow-lg">રજીસ્ટર કરો</button>
+                    <p class="text-center text-sm text-gray-600">પહેલેથી રજીસ્ટર છો? <button onclick="toggleAuth('login')" class="text-indigo-600 font-bold">લોગિન કરો</button></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" class="hidden min-h-screen p-2 space-y-4">
+        <header class="bg-white p-4 rounded-xl shadow border flex flex-col md:flex-row items-center gap-4">
+            <div id="logoContainer" class="no-print">
+                <img id="dispLogo" src="https://via.placeholder.com/80?text=LOGO" class="w-16 h-16 object-contain border rounded p-1">
+            </div>
+            <div class="text-center md:text-left flex-grow">
+                <h1 id="dispName" class="text-xl font-bold text-indigo-900 leading-tight">શાળાનું નામ</h1>
+                <p id="dispAddr" class="text-gray-500 text-xs font-medium">સરનામું</p>
+                <div class="mt-1 flex gap-2 justify-center md:justify-start">
+                    <span class="bg-indigo-50 text-indigo-700 text-[10px] px-2 py-0.5 rounded border border-indigo-100 font-bold">DISE: <span id="dispDise"></span></span>
+                </div>
+            </div>
+            <div class="no-print flex gap-2">
+                <button onclick="openProfileModal()" class="p-2 border rounded-lg text-gray-500 hover:text-indigo-600"><i class="fas fa-cog"></i></button>
+                <button onclick="handleLogout()" class="bg-red-50 text-red-600 border border-red-200 px-3 py-2 rounded-lg font-bold text-xs">લોગઆઉટ</button>
+            </div>
+        </header>
+
+        <nav class="bg-indigo-900 text-white p-3 rounded-xl shadow-lg flex flex-col md:flex-row justify-between items-center gap-3 no-print">
+            <h2 class="font-bold flex items-center gap-2"><i class="fas fa-database"></i> સ્ટુડન્ટ ડેટા</h2>
+            <div class="flex flex-wrap gap-2">
+                <button onclick="openStuModal()" class="bg-emerald-500 px-3 py-1.5 rounded font-bold text-xs">નવો પ્રવેશ</button>
+                <button onclick="toggleView('list')" id="vList" class="bg-indigo-700 px-3 py-1.5 rounded font-bold text-xs">યાદી</button>
+                <button onclick="toggleView('stats')" id="vStats" class="px-3 py-1.5 rounded font-bold text-xs">રિપોર્ટ</button>
+                <button onclick="window.print()" class="bg-white text-indigo-900 px-3 py-1.5 rounded font-bold text-xs">પ્રિન્ટ</button>
+            </div>
+        </nav>
+
+        <div id="listView" class="bg-white rounded-xl shadow border overflow-hidden">
+            <div class="p-2 bg-slate-50 border-b no-print">
+                <input type="text" id="srch" oninput="renderStudents()" placeholder="નામ અથવા GR થી શોધો..." class="w-full p-2 border rounded-lg text-sm outline-none">
+            </div>
+            <div class="table-container">
+                <table class="w-full">
+                    <thead>
+                        <tr>
+                            <th class="sticky-col">ફોટો</th><th>GR</th><th>નામ</th><th>ધોરણ-વર્ગ</th><th>શિક્ષક</th><th>કેટેગરી</th><th>આધાર</th><th>બેન્ક</th><th class="no-print">એક્શન</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stuBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="statsView" class="hidden bg-white p-4 rounded-xl border">
+            <h2 class="text-center font-bold text-lg mb-4 underline">વર્ગીકરણ માહિતી (IN / OUT)</h2>
+            <div class="table-container">
+                <table class="w-full border-collapse border text-[11px]">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th class="border" rowspan="2">ધોરણ</th><th class="border text-green-700" colspan="3">હાજર (IN)</th><th class="border text-red-700" colspan="3">કમી (OUT)</th><th class="border" colspan="3">કુલ</th>
+                        </tr>
+                        <tr>
+                            <th>કુ</th><th>ક</th><th>કુલ</th><th>કુ</th><th>ક</th><th>કુલ</th><th>કુ</th><th>ક</th><th>કુલ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="statsBody"></tbody>
+                    <tfoot id="statsFoot" class="bg-slate-800 text-white font-bold"></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Form Modal -->
+    <div id="stuModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 p-2">
+        <div class="bg-white rounded-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <div class="bg-indigo-900 text-white p-4 flex justify-between sticky top-0">
+                <h3 class="font-bold">વિદ્યાર્થી ડેટા એન્ટ્રી</h3>
+                <button onclick="closeModal()" class="text-2xl">&times;</button>
+            </div>
+            <form id="stuForm" class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <input type="hidden" id="editId">
+                <div><label class="text-[10px] font-bold">GR નંબર</label><input type="text" id="iGr" required class="w-full border p-2 rounded"></div>
+                <div><label class="text-[10px] font-bold">ધોરણ</label><select id="iStd" class="w-full border p-2 rounded"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+                <div><label class="text-[10px] font-bold">વર્ગ</label><select id="iDiv" class="w-full border p-2 rounded"><option>A</option><option>B</option><option>C</option></select></div>
+                <div class="md:col-span-2"><label class="text-[10px] font-bold">વિદ્યાર્થીનું પૂરું નામ</label><input type="text" id="iName" required class="w-full border p-2 rounded uppercase font-bold"></div>
+                <div><label class="text-[10px] font-bold">જાતિ</label><select id="iGen" class="w-full border p-2 rounded"><option>કુમાર</option><option>કન્યા</option></select></div>
+                <div><label class="text-[10px] font-bold">કેટેગરી</label><select id="iCat" class="w-full border p-2 rounded"><option>SC</option><option>ST</option><option>OBC</option><option>GENERAL</option></select></div>
+                <div><label class="text-[10px] font-bold">૧૨ અંક આધાર</label><input type="text" id="iUid" maxlength="12" class="w-full border p-2 rounded"></div>
+                <div><label class="text-[10px] font-bold">સ્થિતિ</label><select id="iStat" class="w-full border p-2 rounded"><option value="IN">હાજર (IN)</option><option value="OUT">કમી (OUT)</option></select></div>
+                <div class="md:col-span-3 bg-gray-50 p-3 rounded border grid grid-cols-1 md:grid-cols-3 gap-2">
+                    <input type="text" id="iBank" placeholder="બેન્કનું નામ" class="border p-2 rounded text-xs">
+                    <input type="text" id="iAcc" placeholder="એકાઉન્ટ નંબર" class="border p-2 rounded text-xs">
+                    <input type="text" id="iIfsc" placeholder="IFSC કોડ" class="border p-2 rounded text-xs">
+                </div>
+                <button type="submit" class="md:col-span-3 bg-indigo-700 text-white p-3 rounded-lg font-bold">સેવ કરો</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Profile Settings Modal -->
+    <div id="profModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-[60] p-2">
+        <div class="bg-white rounded-xl w-full max-w-xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+            <div class="bg-indigo-800 text-white p-4 flex justify-between">
+                <h3 class="font-bold">શાળા પ્રોફાઇલ અપડેટ</h3>
+                <button onclick="closeProf()" class="text-2xl">&times;</button>
+            </div>
+            <div class="p-6 space-y-4 overflow-y-auto">
+                <input type="text" id="sName" placeholder="શાળાનું નામ" class="border p-2 rounded w-full">
+                <input type="text" id="sAddr" placeholder="ગામ/શહેર" class="border p-2 rounded w-full">
+                <input type="text" id="sLogo" placeholder="લોગો URL" class="border p-2 rounded w-full">
+                <div class="border-t pt-2">
+                    <p class="text-[10px] font-bold text-indigo-800 mb-2 underline">વર્ગ શિક્ષકો (ધોરણ મુજબ)</p>
+                    <div id="tGrid" class="grid grid-cols-2 gap-2"></div>
+                </div>
+                <button onclick="saveProfile()" class="w-full bg-indigo-700 text-white p-3 rounded font-bold">અપડેટ કરો</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, addDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'school-portal-11';
+
+        let user = null;
+        let students = [];
+        let profile = { name: "", address: "", dise: "", logo: "", teachers: {} };
+
+        // UI Logic
+        window.toggleAuth = (mode) => {
+            document.getElementById('loginForm').classList.toggle('hidden', mode === 'reg');
+            document.getElementById('registerForm').classList.toggle('hidden', mode === 'login');
+        };
+
+        window.handleAuth = async (type) => {
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+            if(type === 'register') {
+                const dise = document.getElementById('regDise').value;
+                const name = document.getElementById('regName').value;
+                const addr = document.getElementById('regAddr').value;
+                const pass = document.getElementById('regPass').value;
+
+                if(dise.length !== 11) { alert("DISE Code ૧૧ અંકનો હોવો જોઈએ!"); document.getElementById('loadingOverlay').classList.add('hidden'); return; }
+                
+                try {
+                    const email = `${dise}@school.com`;
+                    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+                    // Create Initial Profile
+                    await setDoc(doc(db, 'artifacts', appId, 'users', cred.user.uid, 'settings', 'profile'), {
+                        name: name, dise: dise, address: addr, logo: "", teachers: {}
+                    });
+                } catch (err) { alert("રજીસ્ટ્રેશનમાં ભૂલ: " + err.message); }
+            } else {
+                const dise = document.getElementById('logDise').value;
+                const pass = document.getElementById('logPass').value;
+                try {
+                    await signInWithEmailAndPassword(auth, `${dise}@school.com`, pass);
+                } catch (err) { alert("લોગિન નિષ્ફળ! વિગત તપાસો."); }
+            }
+            document.getElementById('loadingOverlay').classList.add('hidden');
+        };
+
+        window.handleLogout = () => { if(confirm("લોગઆઉટ કરવું છે?")) signOut(auth); };
+
+        onAuthStateChanged(auth, (u) => {
+            user = u;
+            document.getElementById('loadingOverlay').classList.add('hidden');
+            if(user) {
+                document.getElementById('authScreen').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+                startDataSync();
+            } else {
+                document.getElementById('authScreen').classList.remove('hidden');
+                document.getElementById('dashboard').classList.add('hidden');
+            }
+        });
+
+        function startDataSync() {
+            onSnapshot(doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'profile'), (d) => {
+                if(d.exists()) {
+                    profile = d.data();
+                    document.getElementById('dispName').innerText = profile.name;
+                    document.getElementById('dispAddr').innerText = profile.address;
+                    document.getElementById('dispDise').innerText = profile.dise;
+                    document.getElementById('dispLogo').src = profile.logo || "https://via.placeholder.com/80?text=LOGO";
+                }
+            });
+
+            onSnapshot(collection(db, 'artifacts', appId, 'users', user.uid, 'students'), (snap) => {
+                students = [];
+                snap.forEach(d => students.push({ id: d.id, ...d.data() }));
+                renderStudents();
+            });
+        }
+
+        window.renderStudents = () => {
+            const search = document.getElementById('srch').value.toLowerCase();
+            const body = document.getElementById('stuBody');
+            body.innerHTML = '';
+
+            const filtered = students.filter(s => (s.name||'').toLowerCase().includes(search) || (s.gr||'').toString().includes(search));
+            filtered.sort((a,b) => parseInt(a.std) - parseInt(b.std) || (a.div||'A').localeCompare(b.div||'A'));
+
+            filtered.forEach(s => {
+                const t = profile.teachers[`${s.std}-${s.div||'A'}`] || "-";
+                body.innerHTML += `
+                    <tr class="${s.status === 'OUT' ? 'bg-red-50' : ''}">
+                        <td><img src="https://via.placeholder.com/50?text=${s.gr}" class="w-8 h-8 rounded-full mx-auto"></td>
+                        <td class="font-bold">${s.gr}</td>
+                        <td class="text-left font-bold uppercase text-[10px]">${s.name} ${s.status === 'OUT' ? '<span class="text-red-600 ml-1">[કમી]</span>':''}</td>
+                        <td>${s.std}-${s.div||'A'}</td>
+                        <td class="text-indigo-600 text-[10px]">${t}</td>
+                        <td class="text-[10px]">${s.gender}/${s.category}</td>
+                        <td class="font-mono text-[10px]">${s.uid||''}</td>
+                        <td class="text-[9px] leading-tight">${s.bank||''}<br>${s.acc||''}</td>
+                        <td class="no-print space-x-2">
+                            <button onclick="editStu('${s.id}')" class="text-blue-600"><i class="fas fa-edit"></i></button>
+                            <button onclick="delStu('${s.id}')" class="text-red-600"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>`;
+            });
+        };
+
+        window.renderStats = () => {
+            const body = document.getElementById('statsBody');
+            const foot = document.getElementById('statsFoot');
+            body.innerHTML = '';
+            let g = { iku:0, ika:0, oku:0, oka:0, tku:0, tka:0 };
+
+            for(let i=1; i<=8; i++) {
+                const list = students.filter(s => parseInt(s.std) === i);
+                const iku = list.filter(s => s.status!=='OUT' && s.gender==='કુમાર').length;
+                const ika = list.filter(s => s.status!=='OUT' && s.gender==='કન્યા').length;
+                const oku = list.filter(s => s.status==='OUT' && s.gender==='કુમાર').length;
+                const oka = list.filter(s => s.status==='OUT' && s.gender==='કન્યા').length;
+                const tku = iku+oku, tka = ika+oka;
+
+                g.iku+=iku; g.ika+=ika; g.oku+=oku; g.oka+=oka; g.tku+=tku; g.tka+=tka;
+
+                if(tku+tka > 0) {
+                    body.innerHTML += `<tr><td class="font-bold">ધોરણ ${i}</td><td>${iku}</td><td>${ika}</td><td class="bg-green-50 font-bold">${iku+ika}</td><td>${oku}</td><td>${oka}</td><td class="bg-red-50 font-bold">${oku+oka}</td><td>${tku}</td><td>${tka}</td><td class="bg-indigo-50 font-bold">${tku+tka}</td></tr>`;
+                }
+            }
+            foot.innerHTML = `<tr><td class="p-2">કુલ</td><td>${g.iku}</td><td>${g.ika}</td><td>${g.iku+g.ika}</td><td>${g.oku}</td><td>${g.oka}</td><td>${g.oku+g.oka}</td><td>${g.tku}</td><td>${g.tka}</td><td>${g.tku+g.tka}</td></tr>`;
+        };
+
+        document.getElementById('stuForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editId').value;
+            const d = {
+                gr: document.getElementById('iGr').value,
+                std: document.getElementById('iStd').value,
+                div: document.getElementById('iDiv').value,
+                name: document.getElementById('iName').value.toUpperCase(),
+                gender: document.getElementById('iGen').value,
+                category: document.getElementById('iCat').value,
+                uid: document.getElementById('iUid').value,
+                status: document.getElementById('iStat').value,
+                bank: document.getElementById('iBank').value,
+                acc: document.getElementById('iAcc').value,
+                ifsc: document.getElementById('iIfsc').value
+            };
+            try {
+                if(id) await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'students', id), d);
+                else await addDoc(collection(db, 'artifacts', appId, 'users', user.uid, 'students'), d);
+                closeModal();
+            } catch (err) { alert("સેવ કરવામાં ભૂલ!"); }
+        };
+
+        window.editStu = (id) => {
+            const s = students.find(x => x.id === id);
+            document.getElementById('editId').value = id;
+            document.getElementById('iGr').value = s.gr;
+            document.getElementById('iStd').value = s.std;
+            document.getElementById('iDiv').value = s.div || 'A';
+            document.getElementById('iName').value = s.name;
+            document.getElementById('iGen').value = s.gender;
+            document.getElementById('iCat').value = s.category;
+            document.getElementById('iUid').value = s.uid || '';
+            document.getElementById('iStat').value = s.status || 'IN';
+            document.getElementById('iBank').value = s.bank || '';
+            document.getElementById('iAcc').value = s.acc || '';
+            document.getElementById('iIfsc').value = s.ifsc || '';
+            document.getElementById('stuModal').classList.remove('hidden');
+        };
+
+        window.delStu = async (id) => { if(confirm("કાઢી નાખવું છે?")) await deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'students', id)); };
+
+        window.saveProfile = async () => {
+            profile.name = document.getElementById('sName').value;
+            profile.address = document.getElementById('sAddr').value;
+            profile.logo = document.getElementById('sLogo').value;
+            profile.teachers = {};
+            document.querySelectorAll('.t-inp').forEach(i => profile.teachers[i.dataset.k] = i.value);
+            await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'profile'), profile);
+            closeProf();
+        };
+
+        window.toggleView = (v) => {
+            document.getElementById('listView').classList.toggle('hidden', v !== 'list');
+            document.getElementById('statsView').classList.toggle('hidden', v !== 'stats');
+            document.getElementById('vList').classList.toggle('bg-indigo-700', v === 'list');
+            document.getElementById('vStats').classList.toggle('bg-indigo-700', v === 'stats');
+            if(v === 'stats') renderStats();
+        };
+
+        window.openStuModal = () => { document.getElementById('editId').value = ""; document.getElementById('stuForm').reset(); document.getElementById('stuModal').classList.remove('hidden'); };
+        window.closeModal = () => document.getElementById('stuModal').classList.add('hidden');
+        window.closeProf = () => document.getElementById('profModal').classList.add('hidden');
+        window.openProfileModal = () => {
+            document.getElementById('sName').value = profile.name;
+            document.getElementById('sAddr').value = profile.address;
+            document.getElementById('sLogo').value = profile.logo;
+            const grid = document.getElementById('tGrid'); grid.innerHTML = '';
+            for(let i=1; i<=8; i++) {
+                ['A','B'].forEach(d => {
+                    let k = `${i}-${d}`;
+                    grid.innerHTML += `<div><label class="text-[8px] font-bold">ધો. ${k}</label><input type="text" data-k="${k}" value="${profile.teachers[k]||''}" class="t-inp border p-1 rounded text-[10px] w-full"></div>`;
+                });
+            }
+            document.getElementById('profModal').classList.remove('hidden');
+        };
+    </script>
+</body>
+</html>
+
